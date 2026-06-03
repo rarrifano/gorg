@@ -21,15 +21,22 @@ var flagEdit bool
 var tasksCmd = &cobra.Command{
 	Use:   "tasks [project-slug]",
 	Short: "List tasks",
-	Long: `List tasks sorted NOW → TODO → WAIT → DONE.
+	Long: `List tasks sorted by GTD priority: NOW → TODO → WAIT → DONE.
 
-Default view: all open tasks plus today's completed tasks.
-Filter by project by passing a slug (e.g. gorg tasks my-project).
+Within each group tasks are ordered: overdue → has due date → has scheduled
+date → undated (ascending by date within each tier).
+
+Default view shows all open tasks (NOW, TODO, WAIT) plus tasks completed
+today (DONE with done: = today). Pass a project slug to restrict output to
+that project.
 
 Flags:
-  --now   Show only active (NOW) tasks
-  --done  Show completed tasks for the current week
-  --edit  Open the interactive TUI picker (requires a terminal)`,
+  --now   Only NOW (active) tasks
+  --done  Only DONE tasks completed this Mon–Sun week
+  --edit  Open the interactive TUI picker (requires a TTY)
+
+In the TUI: n=NOW  t=TODO  w=WAIT  d/Enter=DONE  s=scheduled  D=due
+            r=remove dates  ?=help  q/Esc=quit`,
 	Args:  cobra.MaximumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		if flagEdit && !term.IsTerminal(int(os.Stdout.Fd())) {

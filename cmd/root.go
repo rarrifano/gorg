@@ -17,9 +17,23 @@ import (
 var rootCmd = &cobra.Command{
 	Use:     "gorg",
 	Short:   "GTD notes in plain markdown",
-	Long:    "Open today's daily note in your editor and sync the task index.\nNotes live in plain markdown files; tasks are indexed in a local SQLite cache.",
+	Long: `gorg is an editor-agnostic GTD tool for the terminal.
+
+Notes are plain Markdown files stored in ~/.local/share/gorg/daily/.
+A local SQLite index (never the source of truth) powers fast task queries.
+
+Running bare gorg opens (or creates) today's daily note in $EDITOR.
+
+Task syntax in notes:
+
+  NOW  Description [[project]] [started: 2026-06-03T09:00]
+  TODO Description [[project]] [due: 2026-06-07] [scheduled: 2026-06-05]
+  WAIT Description [[project]] [due: 2026-06-05]
+  DONE Description [[project]] [duration: 1h23m] [done: 2026-06-03]
+
+Project links use [[wikilink]] syntax. A line whose only content is [[slug]]
+acts as a scope header: all indented children inherit that project.`,
 	Version: version,
-	// Running bare `gorg` opens today's daily note.
 	RunE: func(cmd *cobra.Command, args []string) error {
 		return openDaily()
 	},
@@ -30,6 +44,9 @@ var version = "dev"
 
 // SetVersion is called from main to pass in the build-time version string.
 func SetVersion(v string) { version = v; rootCmd.Version = v }
+
+// RootCmd returns the root cobra command (used by the gendoc generator).
+func RootCmd() *cobra.Command { return rootCmd }
 
 // Execute is the entry point called from main.
 func Execute() {

@@ -31,8 +31,16 @@ jobs:
           GOOS=darwin GOARCH=amd64  go build -trimpath -ldflags="-s -w -X main.version=${{ github.ref_name }}" -o dist/gorg-darwin-amd64  .
           GOOS=darwin GOARCH=arm64  go build -trimpath -ldflags="-s -w -X main.version=${{ github.ref_name }}" -o dist/gorg-darwin-arm64  .
 
+      - name: Generate man pages
+        run: go run ./cmd/gendoc/main.go
+
+      - name: Compress man pages
+        run: gzip -k man/man1/*.1
+
       - name: Create GitHub release
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/*
+          files: |
+            dist/*
+            man/man1/*.gz
           generate_release_notes: true

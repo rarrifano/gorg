@@ -23,7 +23,11 @@ run = "go mod tidy"
 
 [tasks.clean]
 description = "Remove build artifacts"
-run = "rm -rf bin/"
+run = "rm -rf bin/ man/"
+
+[tasks.gendoc]
+description = "Generate man pages into man/man1/"
+run = "go run ./cmd/gendoc/main.go"
 
 [tasks.run]
 description = "Build and run gorg"

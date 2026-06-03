@@ -14,7 +14,12 @@ import (
 var syncCmd = &cobra.Command{
 	Use:   "sync",
 	Short: "Rebuild the task index",
-	Long:  "Walk all markdown files and rebuild the SQLite task index.\nRuns automatically before every command; use this only to force a full reindex after external edits.",
+	Long: `Walk all Markdown files in the notes directory and rebuild the SQLite
+task index from scratch.
+
+The index is updated automatically before every gorg command (incremental,
+based on file mtime). Use sync only when the index appears stale after
+bulk external edits or a git pull.`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		cfg, err := config.Load()
 		if err != nil {

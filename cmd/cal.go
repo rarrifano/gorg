@@ -15,9 +15,14 @@ var calCmd = &cobra.Command{
 	Use:   "cal [project-slug]",
 	Short: "Show tasks with due or scheduled dates",
 	Long: `List all tasks that have a due or scheduled date, sorted chronologically.
-Overdue tasks are shown first in red; upcoming tasks follow in date order.
 
-Optionally filter by project slug: gorg cal project-x`,
+Overdue tasks (due date in the past, not DONE) are shown first in red.
+Upcoming tasks follow in date order. Due date takes priority over scheduled
+date when both are present.
+
+Pass an optional project slug to restrict output to that project:
+
+  gorg cal project-x`,
 	Args: cobra.MaximumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		s, _, err := autoSync()
