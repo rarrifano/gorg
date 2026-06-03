@@ -1,3 +1,5 @@
 bin/
 .gorg/
 *.db
+*.db-shm
+*.db-wal
