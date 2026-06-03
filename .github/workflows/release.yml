@@ -1,0 +1,38 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build & release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Run tests
+        run: go test ./...
+
+      - name: Build binaries
+        run: |
+          mkdir -p dist
+          GOOS=linux  GOARCH=amd64  go build -trimpath -ldflags="-s -w -X main.version=${{ github.ref_name }}" -o dist/gorg-linux-amd64   .
+          GOOS=linux  GOARCH=arm64  go build -trimpath -ldflags="-s -w -X main.version=${{ github.ref_name }}" -o dist/gorg-linux-arm64   .
+          GOOS=darwin GOARCH=amd64  go build -trimpath -ldflags="-s -w -X main.version=${{ github.ref_name }}" -o dist/gorg-darwin-amd64  .
+          GOOS=darwin GOARCH=arm64  go build -trimpath -ldflags="-s -w -X main.version=${{ github.ref_name }}" -o dist/gorg-darwin-arm64  .
+
+      - name: Create GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true

@@ -15,14 +15,21 @@ import (
 )
 
 var rootCmd = &cobra.Command{
-	Use:   "gorg",
-	Short: "GTD notes in plain markdown",
-	Long:  "Open today's daily note in your editor and sync the task index.\nNotes live in plain markdown files; tasks are indexed in a local SQLite cache.",
+	Use:     "gorg",
+	Short:   "GTD notes in plain markdown",
+	Long:    "Open today's daily note in your editor and sync the task index.\nNotes live in plain markdown files; tasks are indexed in a local SQLite cache.",
+	Version: version,
 	// Running bare `gorg` opens today's daily note.
 	RunE: func(cmd *cobra.Command, args []string) error {
 		return openDaily()
 	},
 }
+
+// version is injected by main via SetVersion.
+var version = "dev"
+
+// SetVersion is called from main to pass in the build-time version string.
+func SetVersion(v string) { version = v; rootCmd.Version = v }
 
 // Execute is the entry point called from main.
 func Execute() {
