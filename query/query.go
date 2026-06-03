@@ -214,23 +214,34 @@ func GetAllNotes(db *sql.DB, from, to string) ([]LogEntry, error) {
 }
 
 // GetCalData returns tasks whose due OR scheduled date falls within [from, to]
-// (inclusive, ISO date strings).
-func GetCalData(db *sql.DB, from, to string) ([]TaskRow, error) {
-	rows, err := db.Query(`
+// (inclusive, ISO date strings). If slug is non-empty, only tasks linked to
+// that slug are returned.
+func GetCalData(db *sql.DB, slug, from, to string) ([]TaskRow, error) {
+	q := `
 		SELECT DISTINCT t.id, t.status, t.text,
 		       COALESCE(t.scheduled,''), COALESCE(t.due,''),
 		       COALESCE(t.started_at,''), COALESCE(t.duration,''),
 		       COALESCE(t.line_number,0),
 		       n.path
 		FROM tasks t
-		JOIN notes n ON n.id = t.note_id
+		JOIN notes n ON n.id = t.note_id`
+	args := []any{}
+	if slug != "" {
+		q += " JOIN task_links tl ON tl.task_id = t.id"
+	}
+	q += `
 		WHERE t.status != 'DONE'
 		  AND (
 		        (t.due      IS NOT NULL AND t.due      >= ? AND t.due      <= ?)
 		     OR (t.scheduled IS NOT NULL AND t.scheduled >= ? AND t.scheduled <= ?)
-		  )
-		ORDER BY COALESCE(t.due, t.scheduled), t.id
-	`, from, to, from, to)
+		  )`
+	args = append(args, from, to, from, to)
+	if slug != "" {
+		q += " AND tl.slug = ?"
+		args = append(args, slug)
+	}
+	q += " ORDER BY COALESCE(t.due, t.scheduled), t.id"
+	rows, err := db.Query(q, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -261,20 +272,31 @@ func GetCalData(db *sql.DB, from, to string) ([]TaskRow, error) {
 }
 
 // GetOverdue returns non-DONE tasks whose due date is strictly before today.
-func GetOverdue(db *sql.DB, today string) ([]TaskRow, error) {
-	rows, err := db.Query(`
+// If slug is non-empty, only tasks linked to that slug are returned.
+func GetOverdue(db *sql.DB, slug, today string) ([]TaskRow, error) {
+	q := `
 		SELECT DISTINCT t.id, t.status, t.text,
 		       COALESCE(t.scheduled,''), COALESCE(t.due,''),
 		       COALESCE(t.started_at,''), COALESCE(t.duration,''),
 		       COALESCE(t.line_number,0),
 		       n.path
 		FROM tasks t
-		JOIN notes n ON n.id = t.note_id
+		JOIN notes n ON n.id = t.note_id`
+	args := []any{}
+	if slug != "" {
+		q += " JOIN task_links tl ON tl.task_id = t.id"
+	}
+	q += `
 		WHERE t.status != 'DONE'
 		  AND t.due IS NOT NULL
-		  AND t.due < ?
-		ORDER BY t.due, t.id
-	`, today)
+		  AND t.due < ?`
+	args = append(args, today)
+	if slug != "" {
+		q += " AND tl.slug = ?"
+		args = append(args, slug)
+	}
+	q += " ORDER BY t.due, t.id"
+	rows, err := db.Query(q, args...)
 	if err != nil {
 		return nil, err
 	}

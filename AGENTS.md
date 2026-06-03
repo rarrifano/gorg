@@ -95,6 +95,10 @@ Cascade deletes on note removal. Idempotent migrations via `ALTER TABLE ADD COLU
   - `from`/`to` are optional ISO dates; empty string = no bound (all time)
 - **`GetAllNotes` signature**: `(db *sql.DB, from, to string) ([]LogEntry, error)`
   - Returns daily notes with path date within `[from, to]`
+- **`GetCalData` signature**: `(db *sql.DB, slug, from, to string) ([]TaskRow, error)`
+  - `slug` is optional; empty string = no filter
+- **`GetOverdue` signature**: `(db *sql.DB, slug, today string) ([]TaskRow, error)`
+  - `slug` is optional; empty string = no filter
 - `tui.Run` signature: `(tasks []query.TaskRow, notesDir, today string, out io.Writer) error` — **no stats param**
 - `render.TaskTable(w io.Writer, tasks []query.TaskRow)` — no FILE column, no header row (ls-l style)
 - `render.Cal(w io.Writer, today time.Time, tasks []query.TaskRow, overdue []query.TaskRow)`
@@ -116,6 +120,7 @@ gorg log --since 2026-06-01       # all-notes mode with date range override
 gorg log project-x                # notes mentioning project-x, all time, GTD-sorted
 gorg log project-x --since DATE   # narrow slug search by date
 gorg cal                          # tasks with due/scheduled dates; overdue first
+gorg cal project-x                # filter cal by project slug
 gorg sync                         # force full reindex
 ```
 

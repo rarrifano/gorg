@@ -416,7 +416,7 @@ func TestGetCalData_ReturnsTasksInRange(t *testing.T) {
 		"daily/2026-06-02.md": "# 2026-06-02\n\nTODO Call dentist [due: 2026-06-04]\nTODO Far future [due: 2026-12-01]\n",
 	})
 
-	tasks, err := query.GetCalData(s.DB(), "2026-06-01", "2026-06-07")
+	tasks, err := query.GetCalData(s.DB(), "", "2026-06-01", "2026-06-07")
 	if err != nil {
 		t.Fatalf("GetCalData: %v", err)
 	}
@@ -433,7 +433,7 @@ func TestGetCalData_IncludesScheduled(t *testing.T) {
 		"daily/2026-06-02.md": "# 2026-06-02\n\nTODO Write module [scheduled: 2026-06-03] [due: 2026-06-10]\n",
 	})
 
-	tasks, err := query.GetCalData(s.DB(), "2026-06-01", "2026-06-07")
+	tasks, err := query.GetCalData(s.DB(), "", "2026-06-01", "2026-06-07")
 	if err != nil {
 		t.Fatalf("GetCalData: %v", err)
 	}
@@ -450,7 +450,7 @@ func TestGetCalData_OverdueTasks(t *testing.T) {
 
 	// Query for overdue: from="" to=today means no upper bound applied —
 	// use GetOverdue instead.
-	tasks, err := query.GetOverdue(s.DB(), "2026-06-02")
+	tasks, err := query.GetOverdue(s.DB(), "", "2026-06-02")
 	if err != nil {
 		t.Fatalf("GetOverdue: %v", err)
 	}

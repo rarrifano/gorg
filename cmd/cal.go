@@ -12,9 +12,13 @@ import (
 )
 
 var calCmd = &cobra.Command{
-	Use:   "cal",
+	Use:   "cal [project-slug]",
 	Short: "Show tasks with due or scheduled dates",
-	Long:  "List all tasks that have a due or scheduled date, sorted chronologically.\nOverdue tasks are shown first in red; upcoming tasks follow in date order.",
+	Long: `List all tasks that have a due or scheduled date, sorted chronologically.
+Overdue tasks are shown first in red; upcoming tasks follow in date order.
+
+Optionally filter by project slug: gorg cal project-x`,
+	Args: cobra.MaximumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		s, _, err := autoSync()
 		if err != nil {
@@ -22,16 +26,20 @@ var calCmd = &cobra.Command{
 		}
 		defer s.Close()
 
+		slug := ""
+		if len(args) == 1 {
+			slug = args[0]
+		}
+
 		today := time.Now()
 		todayStr := today.Format("2006-01-02")
 
-		overdue, err := query.GetOverdue(s.DB(), todayStr)
+		overdue, err := query.GetOverdue(s.DB(), slug, todayStr)
 		if err != nil {
 			return fmt.Errorf("query overdue: %w", err)
 		}
 
-		// Fetch all tasks with any date, no window restriction.
-		tasks, err := query.GetCalData(s.DB(), todayStr, "9999-12-31")
+		tasks, err := query.GetCalData(s.DB(), slug, todayStr, "9999-12-31")
 		if err != nil {
 			return fmt.Errorf("query cal: %w", err)
 		}
