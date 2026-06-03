@@ -61,7 +61,6 @@ const (
 // Model is the Bubble Tea model for the interactive task picker.
 type Model struct {
 	tasks    []query.TaskRow
-	stats    *query.ProjectStats
 	notesDir string
 	today    string
 	width    int
@@ -76,10 +75,9 @@ type Model struct {
 }
 
 // New creates a new task picker model.
-func New(tasks []query.TaskRow, stats *query.ProjectStats, notesDir, today string) Model {
+func New(tasks []query.TaskRow, notesDir, today string) Model {
 	return Model{
 		tasks:    tasks,
-		stats:    stats,
 		notesDir: notesDir,
 		today:    today,
 		width:    120,
@@ -219,14 +217,6 @@ func (m Model) View() string {
 		sb.WriteString(row)
 	}
 
-	// Stats bar.
-	if m.stats != nil {
-		sb.WriteString("\n")
-		var statsBuf strings.Builder
-		writeStatsLine(&statsBuf, *m.stats)
-		sb.WriteString(statsBuf.String())
-	}
-
 	// Status / error message.
 	if m.errMsg != "" {
 		sb.WriteString("\n  " + styleError.Render(m.errMsg) + "\n")
@@ -345,25 +335,14 @@ func (m *Model) applyStatus(newStatus string) {
 
 	// Remember cursor position before re-sort.
 	oldCursor := m.cursor
-	movedID := m.tasks[m.cursor].ID
 	m.tasks[m.cursor].Status = newStatus
 	m.statusMsg = fmt.Sprintf("→ %s  %s", newStatus, task.Text)
 
 	sortTasks(m.tasks, m.today)
 
-	if newStatus == "DONE" {
-		// Stay at the same index — next open task slides into place.
-		if oldCursor >= len(m.tasks) {
-			m.cursor = len(m.tasks) - 1
-		}
-	} else {
-		// Follow the moved task (re-sorted within open tasks).
-		for i, t := range m.tasks {
-			if t.ID == movedID {
-				m.cursor = i
-				break
-			}
-		}
+	// Always stay at the same index — whatever was below slides into place.
+	if oldCursor >= len(m.tasks) {
+		m.cursor = len(m.tasks) - 1
 	}
 }
 
@@ -415,8 +394,8 @@ func (m *Model) applyRemoveDates() {
 }
 
 // Run starts the Bubble Tea program and writes any final output to out.
-func Run(tasks []query.TaskRow, stats *query.ProjectStats, notesDir, today string, out io.Writer) error {
-	m := New(tasks, stats, notesDir, today)
+func Run(tasks []query.TaskRow, notesDir, today string, out io.Writer) error {
+	m := New(tasks, notesDir, today)
 	p := tea.NewProgram(m, tea.WithOutput(out), tea.WithAltScreen())
 	_, err := p.Run()
 	return err
@@ -559,13 +538,3 @@ func helpText() string {
 `) + "\n"
 }
 
-func writeStatsLine(w io.Writer, stats query.ProjectStats) {
-	// Inline version of render.ProjectStatsBar without the import cycle.
-	barWidth := 20
-	filled := 0
-	if stats.Total > 0 {
-		filled = (stats.Done * barWidth) / stats.Total
-	}
-	bar := strings.Repeat("█", filled) + strings.Repeat("░", barWidth-filled)
-	fmt.Fprintf(w, "  %-20s  %s  %3d%%\n", stats.Slug, bar, stats.Percent())
-}

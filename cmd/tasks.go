@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
+
 	"golang.org/x/term"
 
 	"github.com/rarrifano/gorg/query"
@@ -52,16 +53,7 @@ Flags:
 			filter = query.FilterNow
 		} else if flagDone {
 			filter = query.FilterDone
-			// Default range: current Mon–Sun week.
-			now := time.Now()
-			weekday := int(now.Weekday())
-			if weekday == 0 {
-				weekday = 7 // Sunday → 7 so Monday = weekday-1
-			}
-			monday := now.AddDate(0, 0, -(weekday - 1))
-			sunday := monday.AddDate(0, 0, 6)
-			doneFrom = monday.Format("2006-01-02")
-			doneTo = sunday.Format("2006-01-02")
+			doneFrom, doneTo = currentWeek()
 		}
 
 		today := time.Now().Format("2006-01-02")
@@ -70,17 +62,8 @@ Flags:
 			return fmt.Errorf("query tasks: %w", err)
 		}
 
-		var stats *query.ProjectStats
-		if slug != "" {
-			st, err := query.GetProjectStats(s.DB(), slug)
-			if err != nil {
-				return fmt.Errorf("query stats: %w", err)
-			}
-			stats = &st
-		}
-
 		if flagEdit {
-			return tui.Run(tasks, stats, cfg.NotesDir, today, os.Stderr)
+			return tui.Run(tasks, cfg.NotesDir, today, os.Stderr)
 		}
 
 		if len(tasks) == 0 {
@@ -88,10 +71,6 @@ Flags:
 			return nil
 		}
 		render.TaskTable(os.Stdout, tasks)
-		if stats != nil {
-			fmt.Println()
-			render.ProjectStatsBar(os.Stdout, *stats)
-		}
 		return nil
 	},
 }

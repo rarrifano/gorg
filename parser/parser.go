@@ -34,6 +34,7 @@ type Task struct {
 	DoneAt     string
 	LineNumber int
 	Links      []TaskLink
+	Body       []string // non-task lines indented directly under this task
 }
 
 // scopeFrame tracks an open scope header on the indent stack.
@@ -50,15 +51,35 @@ func Parse(content string) ([]Task, []string) {
 	var scopeStack []scopeFrame
 
 	lineNum := 0
+	lastTaskIdx := -1
+	lastTaskIndent := 0
 	scanner := bufio.NewScanner(strings.NewReader(content))
 	for scanner.Scan() {
 		line := scanner.Text()
 
+		// Blank line ends body capture.
+		if strings.TrimSpace(line) == "" {
+			lastTaskIdx = -1
+			lineNum++
+			continue
+		}
+
 		m := reTask.FindStringSubmatch(line)
 		if m == nil {
-			// Not a task — still extract note-level wikilinks.
+			// Not a task — extract note-level wikilinks.
 			for _, wl := range reWikilink.FindAllStringSubmatch(line, -1) {
 				seenWikilinks[slugify(wl[1])] = true
+			}
+			// Capture as body if indented deeper than last task.
+			if lastTaskIdx >= 0 {
+				if indentLevel(line) > lastTaskIndent {
+					body := strings.TrimSpace(line)
+					body = strings.TrimPrefix(body, "- ")
+					body = strings.TrimPrefix(body, "* ")
+					tasks[lastTaskIdx].Body = append(tasks[lastTaskIdx].Body, body)
+				} else {
+					lastTaskIdx = -1
+				}
 			}
 			lineNum++
 			continue
@@ -78,6 +99,7 @@ func Parse(content string) ([]Task, []string) {
 		if reOnlyWiki.MatchString(rawText) {
 			slug := slugify(reWikilink.FindStringSubmatch(rawText)[1])
 			scopeStack = append(scopeStack, scopeFrame{indent: indent, slug: slug})
+			lastTaskIdx = -1
 			lineNum++
 			continue
 		}
@@ -127,6 +149,8 @@ func Parse(content string) ([]Task, []string) {
 		}
 
 		tasks = append(tasks, task)
+		lastTaskIdx = len(tasks) - 1
+		lastTaskIndent = indent
 
 		// Regular tasks with inline wikilinks also propagate their slugs to
 		// deeper-indented children (additive scope inheritance).

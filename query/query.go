@@ -154,19 +154,54 @@ func GetTasks(db *sql.DB, slug, today, doneFrom, doneTo string, filter Filter) (
 
 // GetLog returns notes that contain a wikilink to the given slug,
 // ordered by path (chronological for daily/YYYY-MM-DD.md naming).
-func GetLog(db *sql.DB, slug string) ([]LogEntry, error) {
-	rows, err := db.Query(`
+// from/to are optional ISO date strings; empty string means no bound.
+func GetLog(db *sql.DB, slug, from, to string) ([]LogEntry, error) {
+	q := `
 		SELECT DISTINCT n.path, COALESCE(n.title,'')
 		FROM notes n
 		JOIN wikilinks w ON w.source_id = n.id
-		WHERE w.target = ?
-		ORDER BY n.path ASC
-	`, slug)
+		WHERE w.target = ?`
+	args := []any{slug}
+	if from != "" {
+		q += " AND SUBSTR(n.path, 7, 10) >= ?"
+		args = append(args, from)
+	}
+	if to != "" {
+		q += " AND SUBSTR(n.path, 7, 10) <= ?"
+		args = append(args, to)
+	}
+	q += " ORDER BY n.path ASC"
+	rows, err := db.Query(q, args...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
+	var entries []LogEntry
+	for rows.Next() {
+		var e LogEntry
+		if err := rows.Scan(&e.Path, &e.Title); err != nil {
+			return nil, err
+		}
+		entries = append(entries, e)
+	}
+	return entries, rows.Err()
+}
+
+// GetAllNotes returns all daily notes whose date falls within [from, to] (ISO dates).
+func GetAllNotes(db *sql.DB, from, to string) ([]LogEntry, error) {
+	rows, err := db.Query(`
+		SELECT path, COALESCE(title,'')
+		FROM notes
+		WHERE path LIKE 'daily/%'
+		  AND SUBSTR(path, 7, 10) >= ?
+		  AND SUBSTR(path, 7, 10) <= ?
+		ORDER BY path ASC
+	`, from, to)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
 	var entries []LogEntry
 	for rows.Next() {
 		var e LogEntry

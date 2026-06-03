@@ -51,6 +51,14 @@ func TaskTable(w io.Writer, tasks []query.TaskRow) {
 		}
 	}
 
+	// Ensure column widths are at least as wide as their header labels.
+	if maxText < 4 {
+		maxText = 4
+	}
+	if maxSlugs > 0 && maxSlugs < 7 {
+		maxSlugs = 7
+	}
+
 	// Header row — plain dim, same widths as data columns.
 	colorPath.Fprintf(w, "%-4s", "ST")
 	colorPath.Fprintf(w, "  %-*s", maxText, "TASK")

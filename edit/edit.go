@@ -38,15 +38,17 @@ func SetStatus(path string, lineNum int, expectedStatus, newStatus string) error
 			}
 			return s
 		})
-		// Transitioning away from DONE — strip [done:].
+		// Transitioning away from DONE — strip [done:] and [duration:].
 		if expectedStatus == "DONE" && newStatus != "DONE" {
 			line = reDoneAt.ReplaceAllString(line, "")
-			line = strings.TrimRight(strings.Join(strings.Fields(line), " "), " ")
+			line = reDuration.ReplaceAllString(line, "")
+			line = cleanLine(line)
 		}
-		// Transitioning to DONE — append [done: today].
+		// Transitioning to DONE — strip any stale [done:] then append fresh one.
 		if newStatus == "DONE" && expectedStatus != "DONE" {
 			today := time.Now().Format("2006-01-02")
-			line = strings.TrimRight(line, " ")
+			line = reDoneAt.ReplaceAllString(line, "")
+			line = cleanLine(line)
 			line += " [done: " + today + "]"
 		}
 		return line, nil
@@ -80,7 +82,7 @@ func RemoveDates(path string, lineNum int) error {
 	return rewriteLine(path, lineNum, func(line string) (string, error) {
 		line = reDue.ReplaceAllString(line, "")
 		line = reScheduled.ReplaceAllString(line, "")
-		return strings.TrimRight(strings.Join(strings.Fields(line), " "), " "), nil
+		return cleanLine(line), nil
 	})
 }
 
@@ -90,7 +92,7 @@ func MarkNow(path string, lineNum int) error {
 	return rewriteLine(path, lineNum, func(line string) (string, error) {
 		// Remove any existing started marker first.
 		line = reStarted.ReplaceAllString(line, "")
-		line = strings.TrimRight(strings.Join(strings.Fields(line), " "), " ")
+		line = cleanLine(line)
 		return line + " [started: " + now + "]", nil
 	})
 }
@@ -111,9 +113,11 @@ func FinishNow(path string, lineNum int, expectedStatus, startedAt string) error
 			}
 			return s
 		})
-		// Remove [started:].
+		// Remove [started:] and any stale [duration:]/[done:] before writing fresh ones.
 		line = reStarted.ReplaceAllString(line, "")
-		line = strings.TrimRight(strings.Join(strings.Fields(line), " "), " ")
+		line = reDuration.ReplaceAllString(line, "")
+		line = reDoneAt.ReplaceAllString(line, "")
+		line = cleanLine(line)
 		// Append [duration:] and [done:].
 		today := time.Now().Format("2006-01-02")
 		return line + " [duration: " + elapsed + "] [done: " + today + "]", nil
@@ -125,7 +129,7 @@ func FinishNow(path string, lineNum int, expectedStatus, startedAt string) error
 func ClearNowMarkers(path string, lineNum int) error {
 	return rewriteLine(path, lineNum, func(line string) (string, error) {
 		line = reStarted.ReplaceAllString(line, "")
-		return strings.TrimRight(strings.Join(strings.Fields(line), " "), " "), nil
+		return cleanLine(line), nil
 	})
 }
 
@@ -174,7 +178,13 @@ func writeAtomic(path, content string) error {
 	return os.Rename(tmpPath, path)
 }
 
-// formatDuration parses startedAt ("2006-01-02T15:04") and returns a
+// cleanLine collapses internal whitespace runs and trims trailing spaces,
+// but preserves leading indentation.
+func cleanLine(s string) string {
+	trimmed := strings.TrimLeft(s, " \t")
+	leading := s[:len(s)-len(trimmed)]
+	return leading + strings.TrimRight(strings.Join(strings.Fields(trimmed), " "), " ")
+}
 // human-readable elapsed duration from then until now.
 func formatDuration(startedAt string) string {
 	t, err := time.ParseInLocation("2006-01-02T15:04", startedAt, time.Local)

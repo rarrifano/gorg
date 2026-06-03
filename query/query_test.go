@@ -364,7 +364,7 @@ func TestGetLog_ReturnsNotesWithSlug(t *testing.T) {
 		"daily/2026-06-02.md": "# 2026-06-02\n\nNothing related to project-x.\n",
 	})
 
-	entries, err := query.GetLog(s.DB(), "project-x")
+	entries, err := query.GetLog(s.DB(), "project-x", "", "")
 	if err != nil {
 		t.Fatalf("GetLog: %v", err)
 	}
@@ -383,7 +383,7 @@ func TestGetLog_ChronologicalOrder(t *testing.T) {
 		"daily/2026-06-02.md": "# 2026-06-02\n\nSee [[project-x]].\n",
 	})
 
-	entries, err := query.GetLog(s.DB(), "project-x")
+	entries, err := query.GetLog(s.DB(), "project-x", "", "")
 	if err != nil {
 		t.Fatalf("GetLog: %v", err)
 	}
@@ -400,7 +400,7 @@ func TestGetLog_EmptyWhenNoMatch(t *testing.T) {
 		"daily/2026-06-01.md": "# 2026-06-01\n\nNothing here.\n",
 	})
 
-	entries, err := query.GetLog(s.DB(), "project-x")
+	entries, err := query.GetLog(s.DB(), "project-x", "", "")
 	if err != nil {
 		t.Fatalf("GetLog: %v", err)
 	}

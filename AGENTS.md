@@ -25,14 +25,15 @@ gorg/
 ├── store/     SQLite open/migrate, mtime upsert, task CRUD
 ├── parser/    .md → tasks + wikilinks, indent-aware scope inheritance
 ├── index/     walk notes_dir, mtime diff, parser → store, cascade delete
-├── query/     GetTasks / GetLog / GetCalData / GetOverdue / GetProjectStats
+├── query/     GetTasks / GetLog / GetAllNotes / GetCalData / GetOverdue / GetProjectStats
 ├── edit/      atomic markdown write-back, drift guard, NOW/DONE transitions
-├── render/    table.go (task list), cal.go (agenda list), stats.go (progress bar)
+├── render/    table.go (task list), cal.go (agenda list)
 ├── tui/       Bubble Tea interactive task picker
-└── cmd/       root, tasks, cal, log, sync
+└── cmd/       root, tasks, cal, log, sync, week.go (shared helper)
 ```
 
 No `notes/` package. No `new` command. No `gorg edit` subcommand (use `gorg tasks --edit`).
+No `render/stats.go` — `ProjectStatsBar` was removed; `query.GetProjectStats` still exists but is unused.
 
 ## Notes directory layout
 
@@ -56,18 +57,19 @@ WAIT Description project-name [due: 2026-06-05]
   - WAIT blocked [due: ...]    ← inherits project-x
 
 - TODO some task [[project-x]]  ← regular task WITH wikilink
-  - TODO child                  ← also inherits project-x (since 2026-06)
+  - TODO child                  ← also inherits project-x
 ```
 
 Key parser rules:
 - `NOW|TODO|DONE|WAIT` at line start or as `- STATUS` = task; leading `-` is **optional**
 - Scope header: task text is **only** `[[slug]]` → opens inheritance, NOT emitted as a task
-- **Regular tasks with inline wikilinks also push their slug onto the scope stack** — children inherit it
+- Regular tasks with inline wikilinks also push their slug onto the scope stack — children inherit it
 - Inherited + explicit links are additive
 - `[started:]` written by `MarkNow`; stripped on transition away from NOW
 - `[duration: Xh Ym]` + `[done: YYYY-MM-DD]` written by `FinishNow` (NOW→DONE)
 - `[done: YYYY-MM-DD]` written on any →DONE; stripped on DONE→other
 - All markers stripped from stored `text` field
+- `Task.Body []string` captures indented non-task lines beneath a task (strips `- `, `* `, `**`, `--` prefixes)
 
 ## SQLite schema
 
@@ -89,34 +91,48 @@ Cascade deletes on note removal. Idempotent migrations via `ALTER TABLE ADD COLU
   - `FilterDefault`: NOW+TODO+WAIT + DONE where `done_at = today`
   - `FilterNow`: only NOW
   - `FilterDone`: only DONE where `done_at BETWEEN doneFrom AND doneTo`
-- `GetProjectStats` returns `ProjectStats{Now, Todo, Wait, Done, Total, Slug}` with `Percent()` method
-- `tui.Run` signature: `(tasks []query.TaskRow, stats *query.ProjectStats, notesDir, today string, logWriter io.Writer) error`
+- **`GetLog` signature**: `(db *sql.DB, slug, from, to string) ([]LogEntry, error)`
+  - `from`/`to` are optional ISO dates; empty string = no bound (all time)
+- **`GetAllNotes` signature**: `(db *sql.DB, from, to string) ([]LogEntry, error)`
+  - Returns daily notes with path date within `[from, to]`
+- `tui.Run` signature: `(tasks []query.TaskRow, notesDir, today string, out io.Writer) error` — **no stats param**
 - `render.TaskTable(w io.Writer, tasks []query.TaskRow)` — no FILE column, no header row (ls-l style)
 - `render.Cal(w io.Writer, today time.Time, tasks []query.TaskRow, overdue []query.TaskRow)`
+- `currentWeek() (monday, sunday string)` in `cmd/week.go` — shared by `tasks --done` and `log`
 - Index skips `.gorg/` directory to avoid recursing into the SQLite db file
 
 ## CLI
 
 ```bash
-gorg                         # create/open daily/YYYY-MM-DD.md in $EDITOR
-gorg tasks                   # NOW+TODO+WAIT + today's DONE; plain table, no header
-gorg tasks project-x         # filter + show % complete stats bar
-gorg tasks --done            # DONE tasks this week (Mon–Sun)
-gorg tasks --now             # only NOW tasks
-gorg tasks --edit            # interactive TUI (requires TTY)
-gorg tasks project-x --edit  # TUI filtered to project-x
-gorg log project-x           # daily notes mentioning project-x, chronological
-gorg cal                     # tasks with due/scheduled dates; overdue first
-gorg sync                    # force full reindex
+gorg                              # create/open daily/YYYY-MM-DD.md in $EDITOR
+gorg tasks                        # NOW+TODO+WAIT + today's DONE; plain table, no header
+gorg tasks project-x              # filter by project slug
+gorg tasks --done                 # DONE tasks this week (Mon–Sun)
+gorg tasks --now                  # only NOW tasks
+gorg tasks --edit                 # interactive TUI (requires TTY)
+gorg tasks project-x --edit       # TUI filtered to project-x
+gorg log                          # all tasks in this week's notes, GTD-sorted, with project inline
+gorg log --since 2026-06-01       # all-notes mode with date range override
+gorg log project-x                # notes mentioning project-x, all time, GTD-sorted
+gorg log project-x --since DATE   # narrow slug search by date
+gorg cal                          # tasks with due/scheduled dates; overdue first
+gorg sync                         # force full reindex
 ```
+
+## `gorg log` behaviour
+
+- **No slug**: shows all tasks from all daily notes in current Mon–Sun week. `--since`/`--until` override the range. Each task line shows its first slug inline as a dim `· slug` suffix.
+- **With slug**: shows notes mentioning that slug, all time by default. `--since`/`--until` narrow to a date range.
+- Both modes: tasks within each note are GTD-sorted (NOW→TODO→WAIT→DONE; within group: overdue→due→scheduled→undated).
+- Notes with zero matching tasks after filtering are silently skipped.
 
 ## TUI (`gorg tasks --edit`)
 
 - Runs in **alt-screen** (`tea.WithAltScreen()`) — terminal is fully restored on quit
 - Output goes to `os.Stderr`; stdout stays clean for pipes
 - Column layout: `ST | TASK (dynamic) | PROJECT (14) | DUE (10) | SCHED (10)`; no FILE column
-- `tea.WindowSizeMsg` stored in `model.width` (default 120); TASK width = `max(width-50, 15)`
-- After marking DONE: cursor stays at same index (next open task slides up), not follows DONE task
+- `tea.WindowSizeMsg` stored in `model.width` (default 120); TASK width = `max(width-50, 15)`; `colFixed=52`
+- After any status change: cursor stays at same index (vim `dd` model) — for all transitions
 - PROJECT column shows first slug only, truncated; no `[[]]` brackets anywhere in output
 
 | Key        | Action                                              |
@@ -139,16 +155,18 @@ Date input shortcuts (tab to expand): `today`, `tod`, `tomorrow`, `tom`, `mon`�
 
 `NOW=0 → TODO=1 → WAIT=2 → DONE=3`
 Within each group: overdue → has-due → has-scheduled → no dates; ascending by date.
+Applied in SQL for `GetTasks`; applied in-memory (`sortTasksGTD` in `cmd/log.go`) for `gorg log`.
 
 ## edit/ write-back engine
 
 - All writes atomic: write to `.gorg-edit-*` tmp, then `os.Rename`
 - Drift guard: verify line still contains expected status before write → `ErrLineDrifted`
 - `time.ParseInLocation("2006-01-02T15:04", startedAt, time.Local)` for timezone-correct duration
+- All write-back functions strip existing markers before appending fresh ones (dedup guard)
 
 ## render conventions
 
-- `[[slug]]` brackets are **never rendered** in any output (table, cal, TUI) — show slug name only
+- `[[slug]]` brackets are **never rendered** in any output (table, cal, TUI, log) — show slug name only
 - `sched:`/`due:` prefixes stripped from table output; column position is self-describing
 - Conditional columns (SCHED, DUE, DURATION) only appear when ≥1 row has data
 - Cal: flat list, overdue section first (red), then upcoming; effective date = due preferred over scheduled
