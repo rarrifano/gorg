@@ -5,16 +5,51 @@ a local SQLite index powers fast queries without ever being the source of truth.
 
 ## Install
 
+### One-liner (Linux & macOS)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/rarrifano/gorg/main/install.sh | sh
+```
+
+Installs to `/usr/local/bin` by default. Override with `PREFIX`:
+
+```bash
+PREFIX=~/.local sh <(curl -fsSL https://raw.githubusercontent.com/rarrifano/gorg/main/install.sh)
+```
+
+### Manual download
+
+Grab the binary for your platform from the
+[latest release](https://github.com/rarrifano/gorg/releases/latest):
+
+| Platform       | File                    |
+|----------------|-------------------------|
+| Linux x86-64   | `gorg-linux-amd64`      |
+| Linux ARM64    | `gorg-linux-arm64`      |
+| macOS x86-64   | `gorg-darwin-amd64`     |
+| macOS Apple Silicon | `gorg-darwin-arm64` |
+
+```bash
+# example for Linux x86-64
+curl -Lo gorg https://github.com/rarrifano/gorg/releases/latest/download/gorg-linux-amd64
+chmod +x gorg
+sudo mv gorg /usr/local/bin/
+
+# optional: man page
+curl -Lo gorg.1.gz https://github.com/rarrifano/gorg/releases/latest/download/gorg.1.gz
+sudo mv gorg.1.gz /usr/local/share/man/man1/
+```
+
+### Build from source
+
+Requires Go 1.21+.
+
 ```bash
 git clone https://github.com/rarrifano/gorg
 cd gorg
-mise run build          # → bin/gorg
+go build -o bin/gorg .
+sudo mv bin/gorg /usr/local/bin/
 ```
-
-Add `bin/` to your `$PATH`, or copy the binary somewhere on it.
-
-Requires Go 1.21+. [`mise`](https://mise.jdx.dev/) is optional — the underlying
-commands are plain `go build`/`go test`.
 
 ## Quick start
 
@@ -103,8 +138,11 @@ notes_dir = ""        # default: ~/.local/share/gorg
 mise run build    # go build -o bin/gorg .
 mise run test     # go test ./...
 mise run lint     # go vet ./...
+mise run gendoc   # generate man pages → man/man1/
 go test ./parser/...   # single package
 ```
+
+[`mise`](https://mise.jdx.dev/) is optional — the underlying commands are plain `go` invocations.
 
 ## License
 
